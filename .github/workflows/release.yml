@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Clone core dependency
+        run: git clone --depth 1 https://github.com/HMHamster88/boardgame-kotlin-core.git ../core
+
+      - name: Build core common package
+        run: |
+          cd ../core
+          npm ci
+          npm run build-common
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build release
+        shell: bash
+        run: |
+          chmod +x gradlew
+          VERSION="${GITHUB_REF_NAME#v}"
+          RELEASE_VERSION="$VERSION" ./gradlew releaseBuild --no-daemon
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ASSET="back/build/dist/catan-${VERSION}.zip"
+          if [ ! -f "$ASSET" ]; then
+            echo "Missing release asset: $ASSET" >&2
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$ASSET" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$ASSET" \
+              --title "boardgame-catan ${VERSION}" \
+              --generate-notes \
+              --verify-tag \
+              --latest
+          fi
