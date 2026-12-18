@@ -17,7 +17,7 @@
             <Dice color="#FFFF00" :result="dices.yellowDice"></Dice>
         </div>
     </div>
-    <div class="flex gap-2 justify-center items-center">
+    <div v-if="localPlayer" class="flex gap-2 justify-center items-center">
         <o-tooltip :label="t('embark')">
             <o-button v-if="showEmbarkButton" @click="embark" :disabled="!canEmbark"
                 icon-left="map-marker-down"></o-button>
@@ -32,10 +32,10 @@
                 <div class="flex items-center gap-2 px-2 py-3 hover:bg-emphasis cursor-pointer rounded-border"
                     :class="{ 'buy-item-dsabled': !canBuyItem(item) }">
                     <div style="width: 1rem;" class="flex items-center justify-center">
-                        {{ availableBuyItems[item.type] == undefined ? '∞' : availableBuyItems[item.type] }}
+                        {{ availableBuyItems?.[item.type] == undefined ? '∞' : availableBuyItems?.[item.type] }}
                     </div>
                     <div style="width: 2rem;" class="flex items-center justify-center">
-                        <BuyItemIcon :type="item.type" :color="localPlayer.color"></BuyItemIcon>
+                        <BuyItemIcon :type="item.type" :color="localPlayer?.color ?? '#888888'"></BuyItemIcon>
                     </div>
                     <div v-for="resource in getFlatResources(item.resources)" class="flex items-center">
                         <img :src="resourcesImages[resource]" style="width: 24px; height: 24px;" />
@@ -67,20 +67,20 @@
     </div>
     <CatanResourceCards v-if="playerPrivateState && playerPrivateState.resources" v-model="selectedResorceCards"
         :resources="playerPrivateState.resources" :development-cards="playerPrivateState.developmentCards"
-        :special-cards="publicPlayerState?.specialCards"
-        :opened-development-cards="publicPlayerState?.openedDevelopmentCards!" v-on:use-dev-card="useDevCard"
+        :special-cards="publicPlayerState?.specialCards ?? []"
+        :opened-development-cards="publicPlayerState?.openedDevelopmentCards ?? []" v-on:use-dev-card="useDevCard"
         :is-local-player-turn="isLocalPlayerTurn">
     </CatanResourceCards>
 
     <SelectPlayersDialog ref="selectPlayesDialog"></SelectPlayersDialog>
     <CatanTradeDialog ref="tradeDialog"></CatanTradeDialog>
-    <div v-if="gameState.playerTradeOffer">
+    <div v-if="gameState.playerTradeOffer && localPlayer && playerPrivateState">
         <PlayerTradeOfferDialog :available-resources="playerPrivateState.resources" :players="game.players"
-            :player-trade-offer="gameState.playerTradeOffer" :local-player-id="localPlayer.userId"
+            :player-trade-offer="gameState.playerTradeOffer" :local-player-id="localPlayer?.userId ?? ''"
             @result="playerTradeOfferResult">
         </PlayerTradeOfferDialog>
         <TradeOfferAnswerDialog :players="game.players" :player-trade-offer="gameState.playerTradeOffer"
-            :local-player-id="localPlayer.userId" v-on:chose-trade-player="choseTradePlayer"></TradeOfferAnswerDialog>
+            :local-player-id="localPlayer?.userId ?? ''" v-on:chose-trade-player="choseTradePlayer"></TradeOfferAnswerDialog>
     </div>
 </template>
 
@@ -240,7 +240,8 @@ const highlightVertices = (position: Vector2DLike): boolean => {
         return !intersectionNeighbourhoodsOcupated(position) && !intersectionNotEpmty(position)
     }
 
-    if (!isLocalPlayerTurn.value) {
+    const me = localPlayer.value
+    if (!me || !isLocalPlayerTurn.value) {
         return false
     }
     if (catanEmbarkPhases.includes(props.gameState.phase)) {
@@ -258,7 +259,7 @@ const highlightVertices = (position: Vector2DLike): boolean => {
                 return false
             }
 
-            if (!canBuildIntObject(intObjectType, position, localPlayer.value.userId)) {
+            if (!canBuildIntObject(intObjectType, position, me.userId)) {
                 return false
             }
             return true
@@ -306,7 +307,7 @@ function choseTradePlayer(playerId: string | undefined) {
 }
 
 const freeBuilding = computed(() => {
-    if (!props.playerPrivateState.freeBuildings) {
+    if (!props.playerPrivateState?.freeBuildings) {
         return undefined
     }
     return props.playerPrivateState.freeBuildings[props.playerPrivateState.freeBuildings.length - 1]
@@ -317,7 +318,7 @@ const status = computed(() => {
         return t('gameFinished')
     }
     const phase = props.gameState.phase
-    if (phase == CatanGamePhase.PLAYER_TURN && isLocalPlayerTurn) {
+    if (phase == CatanGamePhase.PLAYER_TURN && isLocalPlayerTurn.value) {
         if (buildItemType.value) {
             return t('build.' + buildItemType.value as string)
         }
@@ -327,8 +328,8 @@ const status = computed(() => {
     }
 
     if (phase == CatanGamePhase.DISCARD_CARDS_7) {
-        if (props.playerPrivateState.discardCardsCount > 0) {
-            const discardCount = props.playerPrivateState.discardCardsCount - getAllResourcesCount(selectedResorceCards.value)
+        if ((props.playerPrivateState?.discardCardsCount ?? 0) > 0) {
+            const discardCount = (props.playerPrivateState?.discardCardsCount ?? 0) - getAllResourcesCount(selectedResorceCards.value)
             if (discardCount == 0) {
                 return t('press') + ' ' + t('discardCards')
             }
@@ -355,6 +356,9 @@ function playerTradeOfferResult(result: boolean) {
 const tradeDialog = useTemplateRef('tradeDialog')
 
 async function trade() {
+    if (!props.playerPrivateState || !localPlayer.value) {
+        return
+    }
     const deal = await tradeDialog.value?.open(props.playerPrivateState.resources, getPlayerPrices(props.gameState.field, localPlayer.value.userId))
     if (deal) {
         performAction<CatanTradeAction>({
@@ -367,14 +371,15 @@ async function trade() {
 const selectPlayesDialog = useTemplateRef('selectPlayesDialog')
 
 async function hexClick(hex: CatanTerrainHex) {
-    if (props.gameState && props.gameState.phase == CatanGamePhase.MOVE_ROBBER && isLocalPlayerTurn.value) {
+    const me = localPlayer.value
+    if (props.gameState && props.gameState.phase == CatanGamePhase.MOVE_ROBBER && isLocalPlayerTurn.value && me) {
         if (!Vector2D.equals(hex.position, props.gameState.field.robberPos)) {
             const intersects = findByCoords(getHexVerticesPositions(hex.position), intersectsByCoords.value)
             const players = distinct(intersects.flatMap(int => int.intersectionObjects)
                 .filter(obj => obj.type == CatanIntersectionObjectType.SETTLEMENT ||
                     obj.type == CatanIntersectionObjectType.CITY)
                 .map(obj => obj.playerId)
-                .filter(playerId => playerId != localPlayer.value.userId)
+                .filter(playerId => playerId != me.userId)
                 .map(playerId => props.game.players.find(pl => pl.userId == playerId)!),
                 pl => pl.userId)
 
@@ -415,12 +420,12 @@ function discardCards() {
 }
 
 const needToDiscardCards = computed(() => {
-    return props.playerPrivateState.discardCardsCount > 0
+    return (props.playerPrivateState?.discardCardsCount ?? 0) > 0
 })
 
 const discardCardsEnabled = computed(() => {
     const selectedCardsCount = recordValues(selectedResorceCards.value).reduce((a, c) => a + c, 0)
-    return props.playerPrivateState.discardCardsCount == selectedCardsCount
+    return (props.playerPrivateState?.discardCardsCount ?? 0) == selectedCardsCount
 })
 
 const buildItemType = ref<CatanBuyItemType | undefined>()
@@ -437,7 +442,12 @@ const embarkData = ref<EmbarkData>({
 
 const buyItems = ref(getBuyItems())
 
-const availableBuyItems = computed(() => getAvailableBuyItems(localPlayer.value.userId, props.gameState.field))
+const availableBuyItems = computed(() => {
+    if (!localPlayer.value) {
+        return undefined
+    }
+    return getAvailableBuyItems(localPlayer.value.userId, props.gameState.field)
+})
 
 const buyMenuActive = ref(false)
 
@@ -459,7 +469,7 @@ function buyItemClick(item: CatanBuyItem) {
 }
 
 function canBuyItem(item: CatanBuyItem): boolean {
-    if (!canBuy.value) {
+    if (!canBuy.value || !props.playerPrivateState) {
         return false
     }
     if (!availableBuyItems.value) {
@@ -468,7 +478,7 @@ function canBuyItem(item: CatanBuyItem): boolean {
     const availableItemCount = availableBuyItems.value[item.type]
     return (availableItemCount == undefined || availableItemCount > 0) &&
         recordEntries(item.resources).every(([resourceType, resourceCount]) => {
-            const playerResource = props.playerPrivateState.resources[resourceType]
+            const playerResource = props.playerPrivateState?.resources[resourceType] ?? 0
             return playerResource >= resourceCount
         })
 }
@@ -547,10 +557,14 @@ function hasSettlemetOrCity(ins: CatanIntersection, playerId: String) {
 }
 
 function canBuildRoad(position: Vector2DLike): boolean {
+    const me = localPlayer.value
+    if (!me) {
+        return false
+    }
     var intersections = findByCoords(getEdgeVerticesPositions(position), intersectsByCoords.value)
-        .filter(ins => hasSettlemetOrCity(ins, localPlayer.value.userId))
+        .filter(ins => hasSettlemetOrCity(ins, me.userId))
     var roads = findByCoords(getEdgeNeighborhoodsPositions(position), roadsByCoords.value)
-        .filter(road => road.playerId == localPlayer.value.userId)
+        .filter(road => road.playerId == me.userId)
     return intersections.length != 0 || roads.length != 0
 }
 
@@ -562,7 +576,8 @@ function canEmbarkRoad(position: Vector2DLike): boolean {
 }
 
 function roadOverlayClick(position: Vector2D) {
-    if (isLocalPlayerTurn.value) {
+    const me = localPlayer.value
+    if (isLocalPlayerTurn.value && me) {
         if (catanEmbarkPhases.includes(props.gameState.phase)) {
             let road = roadsByCoords.value.get(position)
             if (road) {
@@ -583,7 +598,7 @@ function roadOverlayClick(position: Vector2D) {
             }
 
             road = {
-                playerId: localPlayer.value.userId,
+                playerId: me.userId,
                 position: position
             }
 
@@ -615,7 +630,8 @@ function intersectionNeighbourhoodsOcupated(position: Vector2DLike) {
 }
 
 function intersectionOverlayClick(position: Vector2D) {
-    if (isLocalPlayerTurn.value) {
+    const me = localPlayer.value
+    if (isLocalPlayerTurn.value && me) {
         if (catanEmbarkPhases.includes(props.gameState.phase)) {
 
             if (intersectionNeighbourhoodsOcupated(position)) {
@@ -643,7 +659,7 @@ function intersectionOverlayClick(position: Vector2D) {
             }
 
             const settlement = {
-                playerId: localPlayer.value.userId,
+                playerId: me.userId,
                 type: CatanIntersectionObjectType.SETTLEMENT
             }
             intersection = {
@@ -660,7 +676,7 @@ function intersectionOverlayClick(position: Vector2D) {
                     return
                 }
 
-                if (!canBuildIntObject(intObjectType, position, localPlayer.value.userId)) {
+                if (!canBuildIntObject(intObjectType, position, me.userId)) {
                     return
                 }
 
@@ -723,7 +739,10 @@ const roadsByCoords = computed(() => {
 })
 
 const localPlayer = computed(() => {
-    return props.game.players[props.localPlayerIndex]!
+    if (props.localPlayerIndex === undefined || props.localPlayerIndex === null) {
+        return undefined
+    }
+    return props.game.players[props.localPlayerIndex]
 })
 
 function performAction<T extends GameAction>(action: T) {
@@ -735,11 +754,14 @@ const emit = defineEmits<{
 }>()
 
 const isLocalPlayerTurn = computed(() => {
-    return props.localPlayerIndex == props.gameState.activePlayerIndex
+    return props.localPlayerIndex !== undefined && props.localPlayerIndex === props.gameState.activePlayerIndex
 })
 
 const publicPlayerState = computed(() => {
-    return props.gameState.playersStates[props.localPlayerIndex]!
+    if (props.localPlayerIndex === undefined || props.localPlayerIndex === null) {
+        return undefined
+    }
+    return props.gameState.playersStates[props.localPlayerIndex]
 })
 
 const props = defineProps({
@@ -753,11 +775,11 @@ const props = defineProps({
     },
     playerPrivateState: {
         type: Object as PropType<CatanPlayerPrivateState>,
-        required: true
+        required: false
     },
     localPlayerIndex: {
         type: Number,
-        required: true
+        required: false
     }
 })
 
