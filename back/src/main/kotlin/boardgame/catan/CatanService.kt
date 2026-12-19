@@ -116,6 +116,12 @@ class CatanGameBackService(private val diceAnimationMs: Long = 1_000L) : GameBac
             }
             val tradePlayerState = privateState.playersStates.firstOrNull { it.playerId == offer.playerId } ?: return
             val chosenPlayerState = privateState.playersStates.firstOrNull { it.playerId == chosenPlayerId } ?: return
+            if (!checkPlayerHasResources(chosenPlayerState, offer.required) ||
+                !checkPlayerHasResources(tradePlayerState, offer.offered)
+            ) {
+                publicState.playerTradeOffer = null
+                return
+            }
             removeResources(chosenPlayerState, offer.required)
             addResourcesToPlayer(chosenPlayerState, offer.offered)
             removeResources(tradePlayerState, offer.offered)
@@ -340,13 +346,16 @@ class CatanGameBackService(private val diceAnimationMs: Long = 1_000L) : GameBac
                     removeResources(privatePlayerState, trade.deal.offered)
                     addResourcesToPlayer(privatePlayerState, trade.deal.required)
                 } else {
+                    val otherPlayers = game.players.filter { it.userId != playerId }
+                    val requested = trade.recipientIds.distinct()
+                    if (requested.any { id -> otherPlayers.none { it.userId == id } }) return null
+                    val recipients = if (requested.isEmpty()) otherPlayers else otherPlayers.filter { it.userId in requested }
+                    if (recipients.isEmpty()) return null
                     publicState.playerTradeOffer = CatanPlayerTradeOffer(
                         playerId = playerId,
                         offered = trade.deal.offered.toMutableMap(),
                         required = trade.deal.required.toMutableMap(),
-                        answers = game.players.filter { it.userId != playerId }.map {
-                            TradeAnswer(playerId = it.userId)
-                        }.toMutableList()
+                        answers = recipients.map { TradeAnswer(playerId = it.userId) }.toMutableList()
                     )
                 }
             }
@@ -356,17 +365,31 @@ class CatanGameBackService(private val diceAnimationMs: Long = 1_000L) : GameBac
                 val offer = publicState.playerTradeOffer ?: return null
                 val answer = offer.answers.firstOrNull { it.playerId == playerId } ?: return null
                 answer.state = if (response.accepted) TradeAnswerState.ACCEPTED else TradeAnswerState.REJECTED
-                if (offer.answers.any { it.state == TradeAnswerState.WAITING_FOR_ANSWER }) return null
-                if (offer.answers.all { it.state == TradeAnswerState.REJECTED }) {
-                    ctx.notify(offer.playerId, "playersRejectedDeal", null)
-                    publicState.playerTradeOffer = null
+                if (offer.answers.none { it.state == TradeAnswerState.WAITING_FOR_ANSWER }) {
+                    val acceptedAnswers = offer.answers.filter { it.state == TradeAnswerState.ACCEPTED }
+                    when {
+                        acceptedAnswers.isEmpty() -> {
+                            ctx.notify(offer.playerId, "playersRejectedDeal", null)
+                            publicState.playerTradeOffer = null
+                        }
+                        acceptedAnswers.size == 1 -> closeTrade(offer, acceptedAnswers.first().playerId)
+                    }
                 }
             }
 
             "CatanTradeCloseAction" -> {
                 val close = decodeTree<CatanTradeCloseAction>(action)
                 val offer = publicState.playerTradeOffer ?: return null
-                closeTrade(offer, close.playerId)
+                if (playerId != offer.playerId) return null
+                if (close.playerId != null) {
+                    if (offer.answers.any { it.state == TradeAnswerState.WAITING_FOR_ANSWER }) return null
+                    val chosen = offer.answers.firstOrNull {
+                        it.playerId == close.playerId && it.state == TradeAnswerState.ACCEPTED
+                    } ?: return null
+                    closeTrade(offer, chosen.playerId)
+                } else {
+                    closeTrade(offer, null)
+                }
             }
 
             "CatanBuyDevelopmentCardAction" -> {

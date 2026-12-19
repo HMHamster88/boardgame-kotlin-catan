@@ -369,7 +369,9 @@ data class CatanMoveRobberAction(
 @Serializable
 data class CatanTradeAction(
     val type: String = "CatanTradeAction",
-    val deal: CatanTradeDeal = CatanTradeDeal()
+    val deal: CatanTradeDeal = CatanTradeDeal(),
+    /** Players to send a player trade to. Empty means all other players. */
+    val recipientIds: List<String> = emptyList()
 )
 
 @GenerateTs(typeLiteral = "CatanTradeResponseAction")

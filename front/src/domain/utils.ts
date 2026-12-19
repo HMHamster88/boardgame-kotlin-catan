@@ -73,16 +73,19 @@ export function checkDeal(
     availableResources: CatanResources
 ): boolean {
     if (getAllResourcesCount(deal.offered) === 0 || getAllResourcesCount(deal.required) === 0) return false
+    for (const [offerKey, offerCount] of Object.entries(deal.offered) as [CatanResourceType, number][]) {
+        if (offerCount < 0 || offerCount > (availableResources[offerKey] ?? 0)) return false
+    }
+    for (const requiredCount of Object.values(deal.required)) {
+        if (requiredCount < 0) return false
+    }
     if (deal.type === CatanTradeType.BANK) {
         let allOfferCount = 0
         for (const [offerKey, offerCount] of Object.entries(deal.offered) as [CatanResourceType, number][]) {
+            if (offerCount === 0) continue
             const price = resourcePrices[offerKey]
-            if (offerCount % price !== 0) return false
-            if (offerCount > 0) {
-                const available = availableResources[offerKey]
-                if (!available || offerCount > available) return false
-                allOfferCount += offerCount / price
-            }
+            if (!price || price <= 0 || offerCount % price !== 0) return false
+            allOfferCount += offerCount / price
         }
         return allOfferCount === getAllResourcesCount(deal.required)
     }

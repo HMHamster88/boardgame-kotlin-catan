@@ -1,146 +1,109 @@
 <template>
-    <o-dialog v-model:active="showDialog" modal :title="t('playerTradeOffer', { player: playerName?.name })"
-        :closable="false" :closeOnBackdrop="false" :closeOnEscape="false">
-        <div class="flex flex-col items-center">
-            <div class="flex justify-center items-center gap-4 mb-8">
-                <div class="flex flex-col gap-1 items-center" style="width: 50%;">
-                    <span>{{ t('playerOffer') }}</span>
-                    <div v-for="[resourceType, resourceCount] in nonNullOffered"
-                        class="flex justify-center gap-2 items-center">
-                        <img class="resource-icon" :src="resourcesImages[resourceType]">
-                        </img>
-                        <span class="m-1">{{ resourceCount }}</span>
+    <div v-if="visible" class="cg-overlay">
+        <section class="cg-modal" role="dialog" aria-modal="true" :aria-label="t('incomingOffer')">
+            <div class="cg-modal-kicker">{{ t('incomingOffer') }}</div>
+            <h2>{{ t('playerTradeOffer', { player: playerName }) }}</h2>
+            <p>{{ t('incomingHint') }}</p>
+
+            <div class="cg-offer">
+                <div class="offer-side">
+                    <small>{{ t('playerGives', { player: playerName }) }}</small>
+                    <div class="offer-tokens">
+                        <span v-for="[resource, count] in nonNullOffered" :key="resource" class="offer-token">
+                            <img :src="resourcesImages[resource]" :alt="resourceName(resource)">
+                            <span>{{ resourceName(resource) }} ×{{ count }}</span>
+                        </span>
                     </div>
                 </div>
-                <div class="flex items-center">
-                    <o-icon icon="arrow-left-right-bold"></o-icon>
-                    <span class="pi pi-sort-alt rotate-90"></span>
-                </div>
-                <div class="flex flex-col gap-1 items-center" style="width: 50%;">
-                    <span class="no-wrap">{{ t('playerWants') }} /</span>
-                    <span class="no-wrap">{{ t('youHave') }}</span>
-                    <div v-for="[resourceType, resourceCount] in nonNullRequired"
-                        class="flex justify-center gap-2 items-center"
-                        :class="{ 'opacity-40': !hasResources(resourceType) }">
-                        <img class="resource-icon" :src="resourcesImages[resourceType]">
-                        </img>
-                        <span class="m-1">{{ resourceCount + '/' + availableResources[resourceType] }}</span>
+                <span class="trade-arrow" aria-hidden="true">⇄</span>
+                <div class="offer-side want">
+                    <small>{{ t('playerWants', { player: playerName }) }}</small>
+                    <div class="offer-tokens">
+                        <span v-for="[resource, count] in nonNullRequired" :key="resource" class="offer-token"
+                            :class="{ missing: !hasResources(resource) }">
+                            <img :src="resourcesImages[resource]" :alt="resourceName(resource)">
+                            <span>{{ resourceName(resource) }} ×{{ count }}</span>
+                        </span>
                     </div>
+                    <span class="offer-have" :class="{ low: !hasEnough }">{{ haveText }}</span>
                 </div>
             </div>
-            <span>{{ t('yourResources') }}</span>
-            <ResorcesComponent :resources="availableResources"></ResorcesComponent>
-        </div>
-        <div class="flex justify-end gap-2">
-            <o-button type="button" :label="$t('reject')" severity="secondary" @click="close(false)"></o-button>
-            <o-button type="button" :label="$t('accept')" @click="close(true)" :disabled="!canAccept"></o-button>
-        </div>
-    </o-dialog>
+
+            <ResorcesComponent :resources="availableResources" :label="t('yourResources')"
+                :sublabel="t('yourCardsOnly')" />
+
+            <div class="cg-modal-actions">
+                <button type="button" class="cg-btn cg-btn-secondary" :disabled="submitted" @click="answer(false)">
+                    {{ t('reject') }}
+                </button>
+                <button type="button" class="cg-btn cg-btn-primary" :disabled="submitted || !canAccept"
+                    @click="answer(true)">
+                    {{ t('accept') }}
+                </button>
+            </div>
+        </section>
+    </div>
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch, type PropType } from 'vue';
+import { useI18n } from 'vue-i18n';
+import type { Player } from 'boardgame-web-common';
+import { recordEntries } from 'boardgame-web-common';
+import {
+    CatanResourceType,
+    TradeAnswerState,
+    type CatanPlayerTradeOffer,
+    type CatanResources
+} from '../domain';
+import { resourcesImages } from './graphics';
+import ResorcesComponent from './ResorcesComponent.vue';
 
-import { ODialog, OButton, OIcon } from '@oruga-ui/oruga-next';
-
-import { computed, type PropType } from 'vue'
-import { useI18n } from 'vue-i18n'
-import type { Player } from 'boardgame-web-common'
-import { filterRecord, partialRecordEntries, recordEntries } from 'boardgame-web-common'
-import { TradeAnswerState, type CatanPlayerTradeOffer, type CatanResources, type CatanResourceType } from '../domain'
-import { resourcesImages } from './graphics'
-import ResorcesComponent from "./ResorcesComponent.vue";
-
-let localization: any = {
-    en: {
-        playerTradeOffer: '{player} offered a deal',
-        playerOffer: 'Player offer',
-        playerWants: 'Player Wants',
-        youHave: 'You have',
-        yourResources: 'Your Resources'
-    },
-    ru: {
-        playerTradeOffer: '{player} предлагает сделку',
-        playerOffer: 'Игрок предлагает',
-        playerWants: 'Игрок хочет',
-        youHave: 'У вас имеется',
-        yourResources: 'Ваши ресурсы'
-    }
-}
 const { t } = useI18n({
     locale: 'en',
-    messages: localization
-})
-
-function hasResources(resourceType: CatanResourceType) {
-    if (!props.availableResources || !props.playerTradeOffer) {
-        return false
-    }
-    const availableResource = props.availableResources[resourceType]
-    const reqResource = props.playerTradeOffer.required[resourceType]
-    if (!reqResource || !availableResource) {
-        return false
-    }
-    return availableResource >= reqResource
-}
-
-const canAccept = computed(() => {
-    if (!props.availableResources || !props.playerTradeOffer) {
-        return false
-    }
-    return recordEntries(props.playerTradeOffer?.required).every(([type, count]) => {
-        if (count == 0) {
-            return true
+    messages: {
+        en: {
+            incomingOffer: 'Incoming trade offer',
+            playerTradeOffer: '{player} offers a trade',
+            incomingHint: 'The exchange happens at the same moment after both sides confirm. Check the deal before accepting.',
+            playerGives: '{player} gives',
+            playerWants: '{player} asks',
+            yourResources: 'Your resources',
+            yourCardsOnly: 'only your cards',
+            haveEnough: 'You have: {details}',
+            haveMissing: 'Not enough: {details}',
+            reject: 'Reject',
+            accept: 'Accept exchange',
+            resources: {
+                WOOD: 'Wood',
+                WOOL: 'Sheep',
+                GRAIN: 'Wheat',
+                CLAY: 'Brick',
+                ORE: 'Ore'
+            }
+        },
+        ru: {
+            incomingOffer: 'Входящий обмен',
+            playerTradeOffer: '{player} предлагает обмен',
+            incomingHint: 'Обмен произойдёт одновременно после подтверждения. Проверьте состав сделки перед принятием.',
+            playerGives: '{player} отдаёт',
+            playerWants: '{player} просит',
+            yourResources: 'Ваши ресурсы',
+            yourCardsOnly: 'только ваши карты',
+            haveEnough: '✓ У вас есть: {details}',
+            haveMissing: 'Не хватает: {details}',
+            reject: 'Отклонить',
+            accept: 'Принять обмен',
+            resources: {
+                WOOD: 'Дерево',
+                WOOL: 'Овца',
+                GRAIN: 'Пшеница',
+                CLAY: 'Кирпич',
+                ORE: 'Руда'
+            }
         }
-        const aResource = props.availableResources[type]
-        if (!aResource) {
-            return false
-        }
-        return count <= aResource
-    })
-})
-
-const nonNullOffered = computed(() => {
-    if (!props.playerTradeOffer) {
-        return []
     }
-    return partialRecordEntries(filterRecord(props.playerTradeOffer.offered, (_, count) => count != 0))
-})
-
-const nonNullRequired = computed(() => {
-    if (!props.playerTradeOffer) {
-        return []
-    }
-    return partialRecordEntries(filterRecord(props.playerTradeOffer?.required, (_, count) => count != 0))
-})
-
-
-const playerName = computed(() => {
-    return props.players.find(pl => pl.userId == props.playerTradeOffer?.playerId)
-})
-
-const showDialog = computed(() => {
-    if (!props.playerTradeOffer) {
-        return false
-    }
-    if (props.playerTradeOffer.playerId == props.localPlayerId) {
-        return false
-    }
-    const answer = props.playerTradeOffer.answers.find(pl => pl.playerId == props.localPlayerId)
-    if (answer && answer.state != TradeAnswerState.WAITING_FOR_ANSWER) {
-        return false
-    }
-    return true
-})
-
-function close(save: boolean) {
-    emit('result', save)
-}
-
-const emit = defineEmits({
-    result(_result: boolean) {
-        return true
-    }
-})
+});
 
 const props = defineProps({
     availableResources: {
@@ -159,14 +122,89 @@ const props = defineProps({
         type: Object as PropType<Player[]>,
         required: true
     }
-})
+});
 
+const emit = defineEmits({
+    result(_result: boolean) {
+        return true;
+    }
+});
 
-</script>
+const submitted = ref(false);
 
-<style>
-.resource-icon {
-    width: 2rem;
-    max-width: 2rem;
+const resourceName = (type: CatanResourceType) => t(`resources.${type}`);
+
+const localAnswer = computed(() => props.playerTradeOffer?.answers.find(answer => answer.playerId === props.localPlayerId));
+
+const showDialog = computed(() => {
+    if (!props.playerTradeOffer) {
+        return false;
+    }
+    if (props.playerTradeOffer.playerId === props.localPlayerId) {
+        return false;
+    }
+    const answer = localAnswer.value;
+    return !!answer && answer.state === TradeAnswerState.WAITING_FOR_ANSWER;
+});
+
+const visible = computed(() => showDialog.value && !submitted.value);
+
+const playerName = computed(() => {
+    return props.players.find(player => player.userId === props.playerTradeOffer?.playerId)?.name ?? '';
+});
+
+const nonNullOffered = computed(() => {
+    if (!props.playerTradeOffer) {
+        return [];
+    }
+    return recordEntries(props.playerTradeOffer.offered)
+        .filter(([, count]) => count > 0) as [CatanResourceType, number][];
+});
+
+const nonNullRequired = computed(() => {
+    if (!props.playerTradeOffer) {
+        return [];
+    }
+    return recordEntries(props.playerTradeOffer.required)
+        .filter(([, count]) => count > 0) as [CatanResourceType, number][];
+});
+
+function hasResources(resourceType: CatanResourceType) {
+    if (!props.playerTradeOffer) {
+        return false;
+    }
+    const available = props.availableResources[resourceType] ?? 0;
+    const required = props.playerTradeOffer.required[resourceType] ?? 0;
+    return available >= required;
 }
-</style>
+
+const canAccept = computed(() => nonNullRequired.value.every(([resource, count]) => {
+    return (props.availableResources[resource] ?? 0) >= count;
+}));
+
+const hasEnough = computed(() => canAccept.value);
+
+const haveText = computed(() => {
+    const details = nonNullRequired.value
+        .map(([resource, count]) => `${resourceName(resource)} ${props.availableResources[resource] ?? 0}/${count}`)
+        .join(', ');
+    return hasEnough.value
+        ? t('haveEnough', { details })
+        : t('haveMissing', { details });
+});
+
+watch(() => [props.playerTradeOffer?.playerId, localAnswer.value?.state], () => {
+    submitted.value = false;
+});
+
+function answer(accepted: boolean) {
+    if (submitted.value) {
+        return;
+    }
+    if (accepted && !canAccept.value) {
+        return;
+    }
+    submitted.value = true;
+    emit('result', accepted);
+}
+</script>

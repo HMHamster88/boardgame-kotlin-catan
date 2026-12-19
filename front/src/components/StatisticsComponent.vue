@@ -73,9 +73,9 @@ let localization: any = {
         resources: 'Resources Received',
         resourceType: {
             WOOD: "Wood",
-            WOOL: "Whool",
-            GRAIN: "Grain",
-            CLAY: "Clay",
+            WOOL: "Sheep",
+            GRAIN: "Wheat",
+            CLAY: "Brick",
             ORE: "Ore"
         }
     },
@@ -92,9 +92,9 @@ let localization: any = {
         resources: 'Полученные Ресурсы',
         resourceType: {
             WOOD: "Дерево",
-            WOOL: "Шерсть",
-            GRAIN: "Зерно",
-            CLAY: "Глина",
+            WOOL: "Овца",
+            GRAIN: "Пшеница",
+            CLAY: "Кирпич",
             ORE: "Руда"
         }
     }

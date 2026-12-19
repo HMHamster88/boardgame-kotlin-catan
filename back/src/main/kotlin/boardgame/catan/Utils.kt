@@ -135,14 +135,15 @@ fun moveAllResourcesByType(destination: CatanResources, source: CatanResources, 
 
 fun checkDeal(deal: CatanTradeDeal, resourcePrices: CatanResourcePrices, available: CatanResources): Boolean {
     if (getAllResourcesCount(deal.offered) == 0 || getAllResourcesCount(deal.required) == 0) return false
+    if (deal.offered.any { (type, count) -> count < 0 || count > (available[type] ?: 0) }) return false
+    if (deal.required.any { (_, count) -> count < 0 }) return false
     if (deal.type != CatanTradeType.BANK) return true
 
     var allOfferCount = 0
-    deal.offered.forEach { (type, offerCount) ->
-        if (offerCount == 0) return@forEach
+    for ((type, offerCount) in deal.offered) {
+        if (offerCount == 0) continue
         val price = resourcePrices[type] ?: 4
-        if (offerCount % price != 0) return false
-        if (offerCount > (available[type] ?: 0)) return false
+        if (price <= 0 || offerCount % price != 0) return false
         allOfferCount += offerCount / price
     }
     return allOfferCount == getAllResourcesCount(deal.required)

@@ -1,45 +1,52 @@
 <template>
-    <div class="flex">
-        <div v-for="resource in resourceTypes" class="flex justify-center gap-2 mr-1 resource-button"
-            :class="{ highlight: resource == model }">
-            <img class="resource-icon" :src="resourcesImages[resource]" v-on:click="selectRsource(resource)">
-            </img>
-        </div>
+    <div class="res-select-row">
+        <button v-for="resource in resourceTypes" :key="resource" type="button" class="res-select-btn"
+            :class="{ selected: resource === model }" :aria-pressed="resource === model"
+            :title="resourceName(resource)" :disabled="disabled" @click="selectResource(resource)">
+            <img :src="resourcesImages[resource]" :alt="resourceName(resource)">
+            <span>{{ resourceName(resource) }}</span>
+        </button>
     </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { CatanResourceType } from '../domain'
-import { resourcesImages } from './graphics'
+import { CatanResourceType } from '../domain';
+import { resourcesImages } from './graphics';
+import { useI18n } from 'vue-i18n';
 
-const resourceTypes = ref(Object.keys(CatanResourceType).map(v => v as CatanResourceType))
-
-const model = defineModel<CatanResourceType | undefined>()
-
-function selectRsource(type: CatanResourceType) {
-    if (type == model.value) {
-        model.value = undefined
-    } else {
-        model.value = type
+const { t } = useI18n({
+    locale: 'en',
+    messages: {
+        en: {
+            resources: {
+                WOOD: 'Wood',
+                WOOL: 'Sheep',
+                GRAIN: 'Wheat',
+                CLAY: 'Brick',
+                ORE: 'Ore'
+            }
+        },
+        ru: {
+            resources: {
+                WOOD: 'Дерево',
+                WOOL: 'Овца',
+                GRAIN: 'Пшеница',
+                CLAY: 'Кирпич',
+                ORE: 'Руда'
+            }
+        }
     }
-}
+});
 
+withDefaults(defineProps<{ disabled?: boolean }>(), {
+    disabled: false
+});
+
+const model = defineModel<CatanResourceType | undefined>();
+const resourceTypes = Object.values(CatanResourceType);
+const resourceName = (type: CatanResourceType) => t(`resources.${type}`);
+
+function selectResource(type: CatanResourceType) {
+    model.value = model.value === type ? undefined : type;
+}
 </script>
-
-<style>
-.resource-button {
-    border-radius: 8px;
-    cursor: pointer;
-}
-
-.resource-icon {
-    width: 2rem;
-    max-width: 2rem;
-    margin: 0.5rem;
-}
-
-.highlight {
-    box-shadow: inset 0px 0px 5px rgb(0, 250, 17);
-}
-</style>

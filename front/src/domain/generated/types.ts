@@ -234,6 +234,7 @@ export enum CatanTerrainHexType {
 export interface CatanTradeAction {
     type: 'CatanTradeAction'
     deal: CatanTradeDeal
+    recipientIds: string[]
 }
 
 export interface CatanTradeCloseAction {

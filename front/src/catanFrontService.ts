@@ -23,15 +23,15 @@ export class CatanFrontService implements GameFrontService {
     localization: any = {
         en: {
             CATAN: 'Catan',
-            playerAcceptedDeal: "{player} accepted deal",
-            playersRejectedDeal: "All players rejected deal",
+            playerAcceptedDeal: "{player} accepted the deal",
+            playersRejectedDeal: "All players rejected the deal",
             youRobbed: 'You robbed {resource} from player {playerName}',
             playerStoleFromYou: 'Player {playerName} stole {resource} from you',
             resourceType: {
                 WOOD: "wood",
-                WOOL: "whool",
-                GRAIN: "grain",
-                CLAY: "clay",
+                WOOL: "sheep",
+                GRAIN: "wheat",
+                CLAY: "brick",
                 ORE: "ore"
             }
         },
@@ -39,14 +39,14 @@ export class CatanFrontService implements GameFrontService {
             CATAN: 'Колонизаторы',
             playerAcceptedDeal: "{player} принял сделку",
             playersRejectedDeal: "Все игроки отклонили сделку",
-            youRobbed: 'Вы украли {resource} у игрока {playerName}',
-            playerStoleFromYou: 'Игрок {playerName} украл у вас {resource}',
+            youRobbed: 'Вы забрали ресурс «{resource}» у игрока {playerName}',
+            playerStoleFromYou: 'Игрок {playerName} забрал у вас ресурс «{resource}»',
             resourceType: {
-                WOOD: "дерево",
-                WOOL: "шерсть",
-                GRAIN: "зерно",
-                CLAY: "глина",
-                ORE: "руда"
+                WOOD: "Дерево",
+                WOOL: "Овца",
+                GRAIN: "Пшеница",
+                CLAY: "Кирпич",
+                ORE: "Руда"
             }
         }
     }
