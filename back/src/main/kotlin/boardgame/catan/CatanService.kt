@@ -500,24 +500,38 @@ class CatanGameBackService(private val diceAnimationMs: Long = 1_000L) : GameBac
             }
         }
 
-        val longestRoad = findLongestRoad(game.players, field, MIN_LONGEST_ROAD)
-        if (longestRoad.size >= MIN_LONGEST_ROAD) {
-            val longestRoadPlayerId = longestRoad.first().playerId
-            val currentId = publicState.longestRoad.firstOrNull()?.playerId
-            val player = publicState.playersStates.firstOrNull { it.playerId == longestRoadPlayerId }
-            if (player != null && (currentId == null || longestRoadPlayerId == currentId ||
-                    longestRoad.size > publicState.longestRoad.size)
-            ) {
-                publicPoints[longestRoadPlayerId] =
-                    (publicPoints[longestRoadPlayerId] ?: 0) + SPECIAL_CARD_POINTS
-                if (longestRoadPlayerId != currentId) {
-                    publicState.playersStates.firstOrNull { it.playerId == currentId }
-                        ?.specialCards?.removeElement(CatanSpecialCard.LONGEST_ROAD)
-                    if (CatanSpecialCard.LONGEST_ROAD !in player.specialCards) {
-                        player.specialCards += CatanSpecialCard.LONGEST_ROAD
-                    }
+        val longestRoads = findLongestRoads(game.players, field)
+        val currentLongestRoadHolderId = publicState.longestRoad.firstOrNull()?.playerId
+        val maxRoadLength = longestRoads.values.maxOfOrNull { it.size } ?: 0
+        val leaderIds = if (maxRoadLength >= MIN_LONGEST_ROAD) {
+            longestRoads.filterValues { it.size == maxRoadLength }.keys
+        } else {
+            emptySet()
+        }
+        val nextLongestRoadHolderId = when {
+            // The current holder keeps the card when tied with the best challenger.
+            currentLongestRoadHolderId != null && currentLongestRoadHolderId in leaderIds ->
+                currentLongestRoadHolderId
+            // A single player is strictly ahead.
+            leaderIds.size == 1 -> leaderIds.single()
+            // No one has at least 5 roads, or the best players are tied after the old holder
+            // lost the lead: no one holds the card until a single player is strictly ahead.
+            else -> null
+        }
+        if (nextLongestRoadHolderId != null) {
+            publicPoints[nextLongestRoadHolderId] =
+                (publicPoints[nextLongestRoadHolderId] ?: 0) + SPECIAL_CARD_POINTS
+            publicState.longestRoad = longestRoads.getValue(nextLongestRoadHolderId).toMutableList()
+        } else {
+            publicState.longestRoad = mutableListOf()
+        }
+        publicState.playersStates.forEach { state ->
+            if (state.playerId == nextLongestRoadHolderId) {
+                if (CatanSpecialCard.LONGEST_ROAD !in state.specialCards) {
+                    state.specialCards += CatanSpecialCard.LONGEST_ROAD
                 }
-                publicState.longestRoad = longestRoad.toMutableList()
+            } else {
+                state.specialCards.removeElement(CatanSpecialCard.LONGEST_ROAD)
             }
         }
 

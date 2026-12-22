@@ -154,121 +154,114 @@ fun getPlayerIntObjects(playerId: String, field: CatanField): List<CatanIntersec
 
 // ---------------------------------------------------------------- longest road
 
-private class RoadEdge(val road: CatanRoad) {
-    val links = mutableListOf<RoadEdge>()
-    val intersects = mutableListOf<IntersectNode>()
-}
+private class LongestRoadEdge(
+    val index: Int,
+    val road: CatanRoad,
+    val first: Vector2D,
+    val second: Vector2D
+)
 
-private class IntersectNode(val position: Vector2D) {
-    val edges = mutableListOf<RoadEdge>()
-    var stopFlag = false
-}
+/**
+ * Searches for the longest continuous trail of one player's roads.
+ *
+ * Rules implemented:
+ * - a road segment can be used only once, but a trail may pass through the same intersection
+ *   again (so a closed loop around a hex counts in full);
+ * - a vertex with an opponent's settlement/city may only be an endpoint of the trail:
+ *   the trail can start there or reach it, but cannot pass through it;
+ * - the player's own buildings do not interrupt the trail.
+ */
+private class LongestRoadSearch(
+    private val adjacency: Map<Vector2D, List<LongestRoadEdge>>,
+    private val blockedVertices: Set<Vector2D>,
+    private val edgeCount: Int
+) {
+    private val usedEdges = BooleanArray(edgeCount)
+    private val currentPath = mutableListOf<LongestRoadEdge>()
+    private var bestPath: List<LongestRoadEdge> = emptyList()
 
-private class RoadGraph {
-    val roads = mutableListOf<RoadEdge>()
-    val intersects = mutableListOf<IntersectNode>()
-}
-
-private class RoadPath {
-    val intersects = mutableListOf<IntersectNode>()
-    val roads = mutableListOf<RoadEdge>()
-}
-
-private fun processRoad(
-    playerId: String,
-    playerRoads: MutableList<CatanRoad>,
-    field: CatanField,
-    roadNode: RoadEdge,
-    part: RoadGraph,
-    depth: Int
-): RoadGraph {
-    playerRoads.removeElement(roadNode.road)
-    part.roads += roadNode
-    val roadVertices = edgeVertices(roadNode.road.position)
-    for (vertex in roadVertices) {
-        val intersection = field.intersections.firstOrNull { it.position == vertex }
-        val nonPlayerObjects = intersection?.intersectionObjects?.filter { it.playerId != playerId }
-
-        val node = part.intersects.firstOrNull { it.position == vertex }
-            ?: IntersectNode(vertex).also {
-                it.stopFlag = !nonPlayerObjects.isNullOrEmpty()
-                part.intersects += it
-            }
-        if (node !in roadNode.intersects) roadNode.intersects += node
-
-        if (!nonPlayerObjects.isNullOrEmpty()) continue
-
-        val intersectionRoads = findByCoords(vertexEdges(vertex), playerRoads) { it.position }
-        val subRoads = intersectionRoads.map { subRoad ->
-            RoadEdge(subRoad).apply {
-                links += roadNode
-                intersects += node
-            }.also { playerRoads.removeElement(subRoad) }
+    fun run(): List<CatanRoad> {
+        adjacency.keys.forEach { start ->
+            search(start, 0)
         }
-        node.edges += subRoads
-        subRoads.forEach { subRoad ->
-            subRoad.links += subRoads.filter { it !== subRoad }
-            roadNode.links += subRoad
-            processRoad(playerId, playerRoads, field, subRoad, part, depth + 1)
+        return bestPath.map { it.road }
+    }
+
+    private fun search(vertex: Vector2D, usedCount: Int) {
+        if (currentPath.size > bestPath.size) {
+            bestPath = currentPath.toList()
+        }
+        // Opponent buildings split a road: they are allowed as an endpoint (usedCount > 0),
+        // never as an intermediate vertex.
+        if (usedCount > 0 && vertex in blockedVertices) return
+        // Even using every remaining edge cannot beat the current best trail.
+        if (currentPath.size + (edgeCount - usedCount) <= bestPath.size) return
+
+        for (edge in adjacency[vertex].orEmpty()) {
+            if (usedEdges[edge.index]) continue
+            val next = if (edge.first == vertex) edge.second else edge.first
+            usedEdges[edge.index] = true
+            currentPath += edge
+            search(next, usedCount + 1)
+            currentPath.removeAt(currentPath.lastIndex)
+            usedEdges[edge.index] = false
         }
     }
-    return part
 }
 
-private fun getRoadParts(playerId: String, playerRoads: MutableList<CatanRoad>, field: CatanField): List<RoadGraph> {
-    val parts = mutableListOf<RoadGraph>()
-    val remaining = playerRoads.toMutableList()
-    while (remaining.isNotEmpty()) {
-        val root = RoadEdge(remaining[0])
-        parts += processRoad(playerId, remaining, field, root, RoadGraph(), 0)
+private fun findLongestRoadForPlayer(
+    roads: List<CatanRoad>,
+    blockedVertices: Set<Vector2D>
+): List<CatanRoad> {
+    if (roads.isEmpty()) return emptyList()
+    val adjacency = mutableMapOf<Vector2D, MutableList<LongestRoadEdge>>()
+    roads.forEachIndexed { index, road ->
+        val vertices = edgeVertices(road.position)
+        if (vertices.size < 2) return@forEachIndexed
+        val edge = LongestRoadEdge(index, road, vertices[0], vertices[1])
+        adjacency.getOrPut(edge.first) { mutableListOf() } += edge
+        adjacency.getOrPut(edge.second) { mutableListOf() } += edge
     }
-    return parts
+    if (adjacency.isEmpty()) return emptyList()
+    return LongestRoadSearch(adjacency, blockedVertices, roads.size).run()
 }
 
-private fun findLongestPathFromNode(
-    start: IntersectNode,
-    path: RoadPath,
-    road: RoadEdge?,
-    depth: Int
-): RoadPath {
-    val pathCopy = RoadPath().apply {
-        intersects += path.intersects
-        roads += path.roads
+/**
+ * Returns the longest road trail for every player (possibly empty), regardless of the minimum
+ * length. Keeping results per player lets the caller resolve ties and ownership changes properly.
+ */
+fun findLongestRoads(
+    players: List<boardgame.api.Player>,
+    field: CatanField
+): Map<String, List<CatanRoad>> {
+    val buildingOwners = mutableMapOf<Vector2D, MutableSet<String>>()
+    field.intersections.forEach { intersection ->
+        intersection.intersectionObjects.forEach { obj ->
+            buildingOwners.getOrPut(intersection.position) { mutableSetOf() } += obj.playerId
+        }
     }
-    pathCopy.intersects += start
-    if (road != null) pathCopy.roads += road
-    var longest = pathCopy
-    if (start.stopFlag) return longest
-
-    for (edge in start.edges.filter { it !in pathCopy.roads }) {
-        val nextIntersects = edge.intersects.filter { it != start }
-        if (nextIntersects.isEmpty()) continue
-        val next = findLongestPathFromNode(nextIntersects[0], pathCopy, edge, depth + 1)
-        if (next.intersects.size > longest.intersects.size) longest = next
-    }
-    return longest
-}
-
-private fun findLongestPath(graph: RoadGraph): RoadPath {
-    var longest = RoadPath()
-    graph.intersects.forEach { start ->
-        val path = findLongestPathFromNode(start, RoadPath(), null, 0)
-        if (path.roads.size > longest.roads.size) longest = path
-    }
-    return longest
-}
-
-fun findLongestRoad(players: List<boardgame.api.Player>, field: CatanField, minLength: Int): List<CatanRoad> {
-    var longest = RoadPath()
-    players.forEach { player ->
+    return players.associate { player ->
         val playerRoads = field.roads.filter { it.playerId == player.userId }
-        if (playerRoads.size < minLength) return@forEach
-        getRoadParts(player.userId, playerRoads.toMutableList(), field).forEach { part ->
-            val path = findLongestPath(part)
-            if (path.intersects.size > longest.intersects.size) longest = path
-        }
+        val blockedVertices = buildingOwners.entries
+            .filter { (_, owners) -> owners.any { it != player.userId } }
+            .mapTo(mutableSetOf()) { it.key }
+        player.userId to findLongestRoadForPlayer(playerRoads, blockedVertices)
     }
-    return longest.roads.map { it.road }
+}
+
+/** Legacy single-result helper: returns the longest path among players that reaches [minLength]. */
+fun findLongestRoad(
+    players: List<boardgame.api.Player>,
+    field: CatanField,
+    minLength: Int
+): List<CatanRoad> {
+    val longestByPlayer = findLongestRoads(players, field)
+    return players
+        .mapNotNull { player ->
+            longestByPlayer[player.userId]?.takeIf { it.size >= minLength }
+        }
+        .maxByOrNull { it.size }
+        .orEmpty()
 }
 
 fun getAvailableBuyItems(playerId: String, field: CatanField): Map<CatanBuyItemType, Int?> {
