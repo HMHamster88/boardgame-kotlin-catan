@@ -569,6 +569,9 @@
 .build-btn:hover:not(:disabled) { background: #fbf8f0; }
 .build-btn.active { border-color: #1f6f5b; background: #f2fbf6; box-shadow: 0 0 0 2px rgba(31, 111, 91, .1); }
 .build-btn:disabled { opacity: .5; cursor: not-allowed; background: #fbf9f4; }
+.build-card.is-locked .build-grid,
+.build-card.is-locked .cg-actions-row { opacity: .78; }
+.build-card.is-locked .build-tip { visibility: hidden; }
 
 .build-line { display: flex; align-items: center; gap: 5px; width: 100%; }
 
@@ -808,11 +811,10 @@
     font-weight: 700;
     color: #30463d;
     white-space: nowrap;
+    cursor: pointer;
 }
 
-.dev-chip.usable { cursor: pointer; }
-.dev-chip.usable:hover { border-color: #1f6f5b; background: #f2fbf6; }
-.dev-chip:disabled { cursor: not-allowed; opacity: .6; }
+.dev-chip:hover { border-color: #1f6f5b; background: #f2fbf6; }
 
 .dev-chip-icon {
     width: 18px;
@@ -1364,19 +1366,26 @@
 /* development card dialog */
 .dev-top { display: flex; gap: 14px; align-items: flex-start; margin-top: 10px; }
 .dev-card-frame {
-    width: 138px;
-    height: 190px;
+    box-sizing: border-box;
+    width: 140px;
+    height: 202px;
     border-radius: 15px;
     flex: 0 0 auto;
     padding: 6px;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
     background: linear-gradient(150deg, #334d47, #1e302b 65%, #172521);
     box-shadow: 0 10px 22px rgba(30, 40, 32, .24), inset 0 0 0 2px rgba(255, 255, 255, .16);
 }
 .dev-card-frame img {
     width: 100%;
     height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    min-width: 0;
+    min-height: 0;
     display: block;
     object-fit: contain;
     border-radius: 10px;
@@ -1642,7 +1651,7 @@
     .cg-modal-actions { flex-wrap: wrap; }
     .cg-modal-actions .cg-btn-primary, .cg-modal-actions .cg-btn-secondary { flex: 1; }
     .dev-top { flex-direction: column; align-items: center; gap: 10px; }
-    .dev-card-frame { width: 118px; height: 162px; }
+    .dev-card-frame { width: 118px; height: 178px; }
     .dev-info { width: 100%; }
     .dev-info h2 { text-align: center; }
     .dev-info p, .dev-info .dev-effect, .dev-info .dev-note { text-align: left; }

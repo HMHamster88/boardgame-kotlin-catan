@@ -10,18 +10,20 @@
                 <div class="dev-info">
                     <h2>{{ devName(developmentCard) }}</h2>
                     <p>{{ devDescription(developmentCard) }}</p>
-                    <div :class="isUsable ? 'dev-effect' : 'dev-note'">{{ devEffect(developmentCard) }}</div>
+                    <div :class="canApplyCard ? 'dev-effect' : 'dev-note'">
+                        {{ canApplyCard ? devEffect(developmentCard) : viewNote }}
+                    </div>
                 </div>
             </div>
 
-            <div v-if="developmentCard === CatanDevelopmentCardType.MONOPOLY" class="dev-choices">
+            <div v-if="canApplyCard && developmentCard === CatanDevelopmentCardType.MONOPOLY" class="dev-choices">
                 <div class="dev-choice-group">
                     <div class="dev-choice-label">{{ t('chooseResourceType') }}</div>
                     <CatanResourceTypeSelector v-model="selectedResourceType" :disabled="!canChoose" />
                 </div>
             </div>
 
-            <div v-else-if="developmentCard === CatanDevelopmentCardType.YEAR_OF_PLENTY" class="dev-choices">
+            <div v-else-if="canApplyCard && developmentCard === CatanDevelopmentCardType.YEAR_OF_PLENTY" class="dev-choices">
                 <div class="dev-choice-group">
                     <div class="dev-choice-label">{{ t('firstResource') }}</div>
                     <CatanResourceTypeSelector v-model="selectedResourceType" :disabled="!canChoose" />
@@ -33,7 +35,7 @@
             </div>
 
             <div class="cg-modal-actions">
-                <template v-if="isUsable">
+                <template v-if="canApplyCard">
                     <button type="button" class="cg-btn cg-btn-secondary" @click="close(false)">{{ t('cancel') }}</button>
                     <button type="button" class="cg-btn cg-btn-primary" :disabled="!canUseCard" @click="close(true)">
                         {{ t('use') }}
@@ -68,6 +70,7 @@ const { t } = useI18n({
             cancel: 'Cancel',
             use: 'Use',
             gotIt: 'Got it',
+            viewOnlyHint: 'You can use this card only during your turn. This is a preview.',
             chooseResourceType: 'Choose resource type',
             firstResource: 'First resource',
             secondResource: 'Second resource',
@@ -102,6 +105,7 @@ const { t } = useI18n({
             cancel: 'Отмена',
             use: 'Использовать',
             gotIt: 'Понятно',
+            viewOnlyHint: 'Применить карту можно только в свой ход. Это просмотр.',
             chooseResourceType: 'Какой ресурс забрать',
             firstResource: 'Первый ресурс',
             secondResource: 'Второй ресурс',
@@ -143,16 +147,19 @@ const props = defineProps({
 
 const visible = ref(false);
 const developmentCard = ref<CatanDevelopmentCardType>(CatanDevelopmentCardType.KNIGNT);
+const applyAllowed = ref(false);
 const selectedResourceType = ref<CatanResourceType | undefined>();
 const selectedSecondResourceType = ref<CatanResourceType | undefined>();
 
 let resolveOpen: ((action: CatanUseDevelopmentCardAction | undefined) => void) | undefined;
 
 const isUsable = computed(() => developmentCardIsUsable[developmentCard.value] === true);
-const canChoose = computed(() => props.isLocalPlayerTurn && isUsable.value);
+const canApplyCard = computed(() => applyAllowed.value && isUsable.value);
+const canChoose = computed(() => canApplyCard.value);
+const viewNote = computed(() => (isUsable.value ? t('viewOnlyHint') : t('effects.victory')));
 
 const canUseCard = computed(() => {
-    if (!props.isLocalPlayerTurn || !isUsable.value) {
+    if (!canApplyCard.value) {
         return false;
     }
     switch (developmentCard.value) {
@@ -185,12 +192,16 @@ function devEffect(card: CatanDevelopmentCardType) {
     return t(`effects.${card}`);
 }
 
-function open(card: CatanDevelopmentCardType): Promise<CatanUseDevelopmentCardAction | undefined> {
+function open(
+    card: CatanDevelopmentCardType,
+    canApply = props.isLocalPlayerTurn && developmentCardIsUsable[card] === true
+): Promise<CatanUseDevelopmentCardAction | undefined> {
     if (resolveOpen) {
         resolveOpen(undefined);
         resolveOpen = undefined;
     }
     developmentCard.value = card;
+    applyAllowed.value = canApply;
     selectedResourceType.value = undefined;
     selectedSecondResourceType.value = undefined;
     visible.value = true;
@@ -200,7 +211,7 @@ function open(card: CatanDevelopmentCardType): Promise<CatanUseDevelopmentCardAc
 }
 
 function createAction(): CatanUseDevelopmentCardAction | undefined {
-    if (!developmentCardIsUsable[developmentCard.value]) {
+    if (!applyAllowed.value || !developmentCardIsUsable[developmentCard.value]) {
         return undefined;
     }
     switch (developmentCard.value) {

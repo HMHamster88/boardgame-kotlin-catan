@@ -52,7 +52,8 @@
                 </div>
             </section>
 
-            <section v-if="showActionsCard" class="cg-card build-card">
+            <section v-if="showActionsCard" class="cg-card build-card"
+                :class="{ 'is-locked': !isLocalPlayerTurn || needToDiscardCards }">
                 <div class="cg-card-head">
                     <h3>{{ t('actions') }}</h3>
                     <small>{{ buildHeaderHint }}</small>
@@ -160,7 +161,7 @@
 
 <script setup lang="ts">
 import '../styles/catan.css';
-import { computed, ref, useTemplateRef, type PropType } from 'vue';
+import { computed, ref, useTemplateRef, watch, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
     distinct,
@@ -845,7 +846,7 @@ function buyItemClick(item: CatanBuyItem) {
 }
 
 const buildHeaderHint = computed(() => {
-    if (!isLocalPlayerTurn.value) {
+    if (!isLocalPlayerTurn.value || needToDiscardCards.value) {
         return t('noActions');
     }
     const building = buildItemType.value ?? freeBuilding.value;
@@ -853,7 +854,7 @@ const buildHeaderHint = computed(() => {
 });
 
 const buildTip = computed(() => {
-    if (!isLocalPlayerTurn.value) {
+    if (!isLocalPlayerTurn.value || needToDiscardCards.value) {
         return '';
     }
     if (buildItemType.value) {
@@ -872,12 +873,20 @@ const buildTip = computed(() => {
     return t('buildTipCount', { count: available });
 });
 
+watch([isLocalPlayerTurn, needToDiscardCards], ([isTurn, mustDiscard]) => {
+    if (!isTurn || mustDiscard) {
+        buildItemType.value = undefined;
+    }
+});
+
 const showEmbarkButton = computed(() => {
-    return isGameStarted.value && isLocalPlayerTurn.value && isEmbarkPhase.value;
+    return isGameStarted.value && isEmbarkPhase.value;
 });
 
 const showActionsCard = computed(() => {
-    return isGameStarted.value && Boolean(localPlayer.value) && isLocalPlayerTurn.value && !needToDiscardCards.value;
+    // Keep the actions panel visible for every player in a running game; while another player
+    // is taking their turn the controls stay in place but are disabled.
+    return isGameStarted.value && Boolean(localPlayer.value);
 });
 
 const canEndTurn = computed<boolean>(() => {
@@ -901,10 +910,14 @@ function rollDices() {
 }
 
 const canEmbark = computed(() => {
-    return embarkData.value.road && embarkData.value.settlement;
+    return isGameStarted.value && isLocalPlayerTurn.value && isEmbarkPhase.value &&
+        Boolean(embarkData.value.road && embarkData.value.settlement);
 });
 
 function embark() {
+    if (!canEmbark.value) {
+        return;
+    }
     performAction<CatanEmbarkAction>({
         type: 'CatanEmbarkAction',
         settlement: embarkData.value.settlement?.position!,

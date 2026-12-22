@@ -25,18 +25,18 @@
         <template v-if="devCardGroups.length > 0">
             <div class="hand-section-label">
                 <span>{{ t('developmentCards') }}</span>
-                <small>{{ isLocalPlayerTurn ? t('clickToUse') : t('notYourTurn') }}</small>
+                <small>{{ isLocalPlayerTurn ? t('clickToUse') : t('clickToView') }}</small>
             </div>
             <div class="dev-row">
                 <button v-for="group in devCardGroups" :key="group.type" type="button" class="dev-chip"
                     :class="{ usable: isUsable(group.type) && isLocalPlayerTurn }"
-                    :disabled="!isUsable(group.type) || !isLocalPlayerTurn" :title="devTitle(group.type)"
-                    @click="clickDevCard(group.type)">
+                    :title="devTitle(group.type)" @click="clickDevCard(group.type)">
                     <span class="dev-chip-icon"><DevCardIcon :type="group.type" /></span>
                     <span class="dev-chip-name">{{ devName(group.type) }}</span>
                     <b v-if="group.count > 1">×{{ group.count }}</b>
-                    <span v-if="!isUsable(group.type)" class="apply-hint">{{ t('point') }}</span>
-                    <span v-else-if="isLocalPlayerTurn" class="apply-hint">{{ t('apply') }}</span>
+                    <span v-if="!isLocalPlayerTurn" class="apply-hint">{{ t('view') }}</span>
+                    <span v-else-if="!isUsable(group.type)" class="apply-hint">{{ t('point') }}</span>
+                    <span v-else class="apply-hint">{{ t('apply') }}</span>
                 </button>
             </div>
         </template>
@@ -102,8 +102,10 @@ const { t } = useI18n({
             specialCards: 'Special cards',
             publicInfo: 'visible to all',
             clickToUse: 'click to use',
+            clickToView: 'click to view',
             notYourTurn: 'not your turn',
             apply: 'use',
+            view: 'view',
             point: 'point',
             resources: {
                 WOOD: 'Wood',
@@ -140,8 +142,10 @@ const { t } = useI18n({
             specialCards: 'Особые карты',
             publicInfo: 'видны всем',
             clickToUse: 'нажмите, чтобы применить',
+            clickToView: 'нажмите, чтобы посмотреть',
             notYourTurn: 'не ваш ход',
             apply: 'применить',
+            view: 'посмотреть',
             point: 'очко',
             resources: {
                 WOOD: 'Дерево',
@@ -230,9 +234,9 @@ const resourceName = (type: CatanResourceType) => t(`resources.${type}`);
 const devName = (type: CatanDevelopmentCardType) => t(`devCards.${type}`);
 const specialName = (card: CatanSpecialCard) => t(`specials.${card}`);
 const isUsable = (type: CatanDevelopmentCardType) => developmentCardIsUsable[type] === true;
-const devTitle = (type: CatanDevelopmentCardType) => (isUsable(type)
-    ? t('apply') + ': ' + devName(type)
-    : `${devName(type)} — ${t('point')}`);
+const devTitle = (type: CatanDevelopmentCardType) => (isUsable(type) && props.isLocalPlayerTurn
+    ? `${t('apply')}: ${devName(type)}`
+    : `${t('view')}: ${devName(type)}`);
 
 watch(() => props.discardCount, (next, previous) => {
     if (next !== previous) {
@@ -280,10 +284,8 @@ function resourceClick(resource: CatanResourceType) {
 }
 
 async function clickDevCard(devCard: CatanDevelopmentCardType) {
-    if (!isUsable(devCard) || !props.isLocalPlayerTurn) {
-        return;
-    }
-    const action = await devCardDialog.value?.open(devCard);
+    const canApply = isUsable(devCard) && props.isLocalPlayerTurn;
+    const action = await devCardDialog.value?.open(devCard, canApply);
     if (action) {
         emit('useDevCard', action);
     }
