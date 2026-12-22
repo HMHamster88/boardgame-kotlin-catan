@@ -80,10 +80,14 @@
                         {{ t('completeExchange', { player: selectedPlayerName }) }}
                     </button>
                 </template>
-                <button v-else-if="autoAccepted" type="button" class="cg-btn cg-btn-primary" :disabled="submitted"
-                    @click="confirmSingle">
-                    {{ t('completeExchange', { player: acceptedAnswers[0]?.player?.name ?? '' }) }}
-                </button>
+                <template v-else-if="acceptedAnswers.length === 1">
+                    <button type="button" class="cg-btn cg-btn-secondary" :disabled="submitted" @click="cancel">
+                        {{ t('cancelExchange') }}
+                    </button>
+                    <button type="button" class="cg-btn cg-btn-primary" :disabled="submitted" @click="confirmSingle">
+                        {{ t('completeExchange', { player: acceptedAnswers[0]?.player?.name ?? '' }) }}
+                    </button>
+                </template>
                 <button v-else type="button" class="cg-btn cg-btn-secondary" :disabled="submitted" @click="cancel">
                     {{ allRejected ? t('close') : t('cancelExchange') }}
                 </button>
@@ -118,6 +122,7 @@ const { t } = useI18n({
             chooseText: 'Several players accepted — choose who to trade with.',
             acceptedTitle: '{player} accepted the exchange',
             acceptedText: 'Only one player accepted, so the trade completes automatically.',
+            partialAcceptedText: '{player} accepted — you can complete now or wait for the others.',
             rejectedTitle: 'Offer rejected',
             rejectedText: 'All players rejected the offer.',
             playersAnswers: 'Players answers',
@@ -153,6 +158,7 @@ const { t } = useI18n({
             chooseText: 'Согласились несколько игроков — выберите, с кем провести сделку.',
             acceptedTitle: '{player} принял обмен',
             acceptedText: 'Согласился только один игрок — сделка завершается автоматически.',
+            partialAcceptedText: '{player} согласился — можно завершить обмен сейчас или дождаться остальных.',
             rejectedTitle: 'Предложение отклонено',
             rejectedText: 'Все игроки отклонили предложение.',
             playersAnswers: 'Ответы игроков',
@@ -231,34 +237,39 @@ const offerKey = computed(() => {
 });
 
 const allAnswered = computed(() => waitingCount.value === 0);
-const isChoosing = computed(() => allAnswered.value && acceptedAnswers.value.length > 1);
+// Once at least two players accepted, the offeror can choose a partner immediately,
+// without waiting for the remaining recipients to reject.
+const isChoosing = computed(() => acceptedAnswers.value.length > 1);
 const autoAccepted = computed(() => allAnswered.value && acceptedAnswers.value.length === 1);
 const allRejected = computed(() => allAnswered.value && acceptedAnswers.value.length === 0);
 
 const visible = computed(() => baseVisible.value && !submitted.value);
 
 const title = computed(() => {
-    if (waitingCount.value > 0) {
-        return t('waitingTitle');
-    }
     if (isChoosing.value) {
         return t('chooseTitle');
     }
-    if (autoAccepted.value) {
+    if (acceptedAnswers.value.length > 0) {
         return t('acceptedTitle', { player: acceptedAnswers.value[0]?.player?.name ?? '' });
+    }
+    if (waitingCount.value > 0) {
+        return t('waitingTitle');
     }
     return t('rejectedTitle');
 });
 
 const subtitle = computed(() => {
-    if (waitingCount.value > 0) {
-        return t('waitingText');
-    }
     if (isChoosing.value) {
         return t('chooseText');
     }
-    if (autoAccepted.value) {
-        return t('acceptedText');
+    if (acceptedAnswers.value.length > 0) {
+        const player = acceptedAnswers.value[0]?.player?.name ?? '';
+        return allAnswered.value
+            ? t('acceptedText')
+            : t('partialAcceptedText', { player });
+    }
+    if (waitingCount.value > 0) {
+        return t('waitingText');
     }
     return t('rejectedText');
 });

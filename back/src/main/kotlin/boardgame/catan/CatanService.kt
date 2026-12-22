@@ -364,6 +364,7 @@ class CatanGameBackService(private val diceAnimationMs: Long = 1_000L) : GameBac
                 val response = decodeTree<CatanTradeResponseAction>(action)
                 val offer = publicState.playerTradeOffer ?: return null
                 val answer = offer.answers.firstOrNull { it.playerId == playerId } ?: return null
+                if (answer.state != TradeAnswerState.WAITING_FOR_ANSWER) return null
                 answer.state = if (response.accepted) TradeAnswerState.ACCEPTED else TradeAnswerState.REJECTED
                 if (offer.answers.none { it.state == TradeAnswerState.WAITING_FOR_ANSWER }) {
                     val acceptedAnswers = offer.answers.filter { it.state == TradeAnswerState.ACCEPTED }
@@ -382,7 +383,9 @@ class CatanGameBackService(private val diceAnimationMs: Long = 1_000L) : GameBac
                 val offer = publicState.playerTradeOffer ?: return null
                 if (playerId != offer.playerId) return null
                 if (close.playerId != null) {
-                    if (offer.answers.any { it.state == TradeAnswerState.WAITING_FOR_ANSWER }) return null
+                    // The offeror may finish with any recipient who already accepted, even if
+                    // other recipients have not answered yet. When everyone has answered and only
+                    // one player accepted, CatanTradeResponseAction closes the deal automatically.
                     val chosen = offer.answers.firstOrNull {
                         it.playerId == close.playerId && it.state == TradeAnswerState.ACCEPTED
                     } ?: return null

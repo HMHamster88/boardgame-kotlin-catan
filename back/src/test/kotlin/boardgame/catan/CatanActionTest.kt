@@ -339,8 +339,8 @@ class CatanActionTest {
         public = decodeTree<CatanPublicGameState>(ctx.publicState)
         assertEquals(TradeAnswerState.WAITING_FOR_ANSWER, assertNotNull(public.playerTradeOffer).answers.first { it.playerId == "p3" }.state)
 
-        // Cannot complete while another recipient has not answered yet.
-        service.performAction(ctx, encodeTree(CatanTradeCloseAction(playerId = "p2")), "p1")
+        // Cannot complete with a player who has not accepted yet.
+        service.performAction(ctx, encodeTree(CatanTradeCloseAction(playerId = "p3")), "p1")
         public = decodeTree<CatanPublicGameState>(ctx.publicState)
         assertNotNull(public.playerTradeOffer)
 
@@ -366,6 +366,52 @@ class CatanActionTest {
         assertEquals(0, p2.resources[CatanResourceType.WOOD])
         assertEquals(1, p3.resources[CatanResourceType.WOOD])
         assertEquals(1, p3.resources[CatanResourceType.GRAIN])
+    }
+
+    @Test
+    fun playerTradeCanCompleteWithAcceptedRecipientWhileOthersWait() = runBlocking {
+        val ctx = prepareTradeContext(
+            3,
+            mapOf(
+                "p1" to mapOf(CatanResourceType.WOOD to 2),
+                "p2" to mapOf(CatanResourceType.GRAIN to 2),
+                "p3" to mapOf(CatanResourceType.GRAIN to 2)
+            )
+        )
+        val deal = CatanTradeDeal(
+            type = CatanTradeType.PLAYER,
+            offered = initResources(mapOf(CatanResourceType.WOOD to 1)),
+            required = initResources(mapOf(CatanResourceType.GRAIN to 1))
+        )
+
+        service.performAction(ctx, encodeTree(CatanTradeAction(deal = deal)), "p1")
+        service.performAction(ctx, encodeTree(CatanTradeResponseAction(accepted = true)), "p2")
+        var public = decodeTree<CatanPublicGameState>(ctx.publicState)
+        assertEquals(
+            TradeAnswerState.WAITING_FOR_ANSWER,
+            assertNotNull(public.playerTradeOffer).answers.first { it.playerId == "p3" }.state
+        )
+
+        // p3 has not answered yet, but p2 already accepted — the offeror can finish with p2.
+        service.performAction(ctx, encodeTree(CatanTradeCloseAction(playerId = "p2")), "p1")
+        public = decodeTree<CatanPublicGameState>(ctx.publicState)
+        assertNull(public.playerTradeOffer)
+
+        val privateState = decodeTree<CatanPrivateGameState>(ctx.privateState!!)
+        val p1 = privateState.playersStates.first { it.playerId == "p1" }
+        val p2 = privateState.playersStates.first { it.playerId == "p2" }
+        val p3 = privateState.playersStates.first { it.playerId == "p3" }
+        assertEquals(1, p1.resources[CatanResourceType.WOOD])
+        assertEquals(1, p1.resources[CatanResourceType.GRAIN])
+        assertEquals(1, p2.resources[CatanResourceType.WOOD])
+        assertEquals(1, p2.resources[CatanResourceType.GRAIN])
+        assertEquals(0, p3.resources[CatanResourceType.WOOD])
+        assertEquals(2, p3.resources[CatanResourceType.GRAIN])
+
+        // Late answer from p3 after the offer was completed is ignored.
+        service.performAction(ctx, encodeTree(CatanTradeResponseAction(accepted = true)), "p3")
+        public = decodeTree<CatanPublicGameState>(ctx.publicState)
+        assertNull(public.playerTradeOffer)
     }
 
     @Test
