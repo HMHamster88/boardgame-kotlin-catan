@@ -26,12 +26,12 @@
             </div>
 
             <section class="catan-board-frame" :aria-label="t('boardLabel')">
-                <CatanHexGrid v-if="gameState.field" :field="gameState.field" @road-overlay-click="roadOverlayClick"
+                <CatanBoardView v-if="gameState.field" :field="gameState.field" @road-overlay-click="roadOverlayClick"
                     :highlight-vertices="highlightVertices" :highlight-edges="highlightEdges"
                     :longest-road="gameState.longestRoad" :players="game.players"
                     @intersection-overlay-click="intersectionOverlayClick" @hex-click="hexClick"
                     :all-dice-value="allDiceValue">
-                </CatanHexGrid>
+                </CatanBoardView>
                 <div class="catan-board-chip" :class="boardChipClass">
                     <span class="dot" aria-hidden="true"></span>
                     <span class="chip-text">{{ boardChipText }}</span>
@@ -216,7 +216,7 @@ import {
     type CatanUseDevelopmentCardAction
 } from '../domain';
 import BuyItemIcon from './BuyItemIcon.vue';
-import CatanHexGrid from './CatanHexGrid.vue';
+import CatanBoardView from './CatanBoardView.vue';
 import CatanPlayerCards from './CatanPlayerCards.vue';
 import CatanTradeDialog from './CatanTradeDialog.vue';
 import Dice from './Dice.vue';

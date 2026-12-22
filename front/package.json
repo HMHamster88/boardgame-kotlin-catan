@@ -12,12 +12,14 @@
   "dependencies": {
     "@originjs/vite-plugin-federation": "1.4.1",
     "@oruga-ui/oruga-next": "0.13.5",
+    "boardgame-web-common": "file:../../core/common",
+    "three": "^0.187.0",
     "vue": "3.5.38",
-    "vue-i18n": "11.4.4",
-    "boardgame-web-common": "file:../../core/common"
+    "vue-i18n": "11.4.4"
   },
   "devDependencies": {
     "@types/node": "24.12.3",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-vue": "6.0.6",
     "@vue/tsconfig": "0.9.1",
     "typescript": "~6.0.2",

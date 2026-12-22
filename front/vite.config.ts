@@ -29,7 +29,7 @@ export default defineConfig({
   ],
   experimental: {
     renderBuiltUrl(filename, { type }) {
-      if (type === 'asset' && filename.endsWith('.webp')) {
+      if (type === 'asset' && (filename.endsWith('.webp') || filename.endsWith('.glb'))) {
         console.log('filename', filename)
 
         return { runtime: `new URL('${filename.replace(/^assets\//, "")}', import.meta.url).href` };

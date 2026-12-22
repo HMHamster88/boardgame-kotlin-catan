@@ -39,6 +39,208 @@
     max-height: none;
 }
 
+.catan-board-view {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.catan-board-view > svg.grid {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+}
+
+.catan-view-switch {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(255, 253, 248, .93);
+    border: 1px solid #d8cfbc;
+    box-shadow: 0 5px 14px rgba(15, 40, 55, .18);
+    backdrop-filter: blur(8px);
+}
+
+.catan-view-switch button {
+    border: 0;
+    background: transparent;
+    border-radius: 999px;
+    padding: 4px 9px;
+    min-width: 30px;
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 800;
+    color: #7e877e;
+    cursor: pointer;
+}
+
+.catan-view-switch button:hover:not(:disabled) {
+    color: #30463d;
+    background: #f4efe3;
+}
+
+.catan-view-switch button.active {
+    background: #1f6f5b;
+    color: #fff;
+}
+
+.catan-view-switch button.active:hover:not(:disabled) {
+    color: #fff;
+    background: #1f6f5b;
+}
+
+.catan-view-switch button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.catan-view-switch .camera-reset {
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid #e0d8c6;
+    background: #fffdf8;
+    color: #56655d;
+}
+
+.catan-view-switch .camera-reset svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+}
+
+.catan-view-switch .camera-help {
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid #e0d8c6;
+    background: #fffdf8;
+    color: #56655d;
+    font-size: 13px;
+    line-height: 1;
+    font-weight: 800;
+}
+
+.catan-view-switch .camera-help:hover:not(:disabled) {
+    color: #1f6f5b;
+    border-color: #b9d2c7;
+    background: #edf4ef;
+}
+
+.catan-view-switch .camera-help.is-open,
+.catan-view-switch .camera-help.is-open:hover:not(:disabled) {
+    color: #fff;
+    border-color: #1f6f5b;
+    background: #1f6f5b;
+}
+
+.catan-controls-help {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 9;
+    box-sizing: border-box;
+    width: 272px;
+    max-width: calc(100vw - 52px);
+    max-height: min(60vh, 330px);
+    overflow-y: auto;
+    padding: 11px 12px 10px;
+    border-radius: 14px;
+    border: 1px solid #d8cfbc;
+    background: rgba(255, 253, 248, .97);
+    box-shadow: 0 12px 28px rgba(15, 40, 55, .26);
+    backdrop-filter: blur(10px);
+    color: #30463d;
+    font-size: 11px;
+    line-height: 1.35;
+    cursor: default;
+}
+
+.catan-controls-help .help-title {
+    margin-bottom: 7px;
+    color: #263a32;
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.catan-controls-help .help-hints {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.catan-controls-help .help-hints li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.catan-controls-help .help-badge {
+    flex: 0 0 auto;
+    min-width: 40px;
+    padding: 2px 6px;
+    border: 1px solid #d5e4dc;
+    border-radius: 7px;
+    background: #edf4ef;
+    color: #1f6f5b;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.45;
+    text-align: center;
+    white-space: nowrap;
+    letter-spacing: .02em;
+}
+
+.catan-controls-help .help-text {
+    min-width: 0;
+    color: #3d4c44;
+    font-size: 10.5px;
+    line-height: 1.45;
+}
+
+.catan-controls-help .help-foot {
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid #e9e2d4;
+    color: #68736b;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.catan-help-pop-enter-active,
+.catan-help-pop-leave-active {
+    transition: opacity .14s ease, transform .14s ease;
+}
+
+.catan-help-pop-enter-from,
+.catan-help-pop-leave-to {
+    opacity: 0;
+    transform: translateY(-4px) scale(.98);
+}
+
+.catan-settings .settings-map-surface .catan-view-switch {
+    top: 8px;
+    right: 8px;
+}
+
 .catan-board-chip {
     position: absolute;
     top: 12px;
@@ -47,7 +249,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    max-width: calc(100% - 24px);
+    max-width: calc(100% - 164px);
     padding: 6px 10px;
     border-radius: 999px;
     background: rgba(255, 253, 248, .94);

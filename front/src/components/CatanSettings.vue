@@ -97,7 +97,7 @@
                     <span class="map-badge">{{ mapBadge }}</span>
                 </div>
                 <div class="settings-map-surface">
-                    <CatanHexGrid v-if="settings.field" :field="settings.field" :players="[]" :hexSize="60" />
+                    <CatanBoardView v-if="settings.field" :field="settings.field" :players="[]" :interactive="false" />
                 </div>
             </div>
         </div>
@@ -114,7 +114,7 @@ import {
     type CatanGameSettings,
     type CatanGenerateFieldAction
 } from '../domain';
-import CatanHexGrid from './CatanHexGrid.vue';
+import CatanBoardView from './CatanBoardView.vue';
 
 const { t } = useI18n({
     locale: 'en',
